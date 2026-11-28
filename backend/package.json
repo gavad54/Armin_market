@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js"
+    "check": "node --check server.js && node check-owner-ui.js"
   },
   "dependencies": {
     "jsonwebtoken": "^9.0.2",
