@@ -10,6 +10,10 @@
 <section class="card"><h2>ثبت ماژول جدید</h2><input id="moduleKey" placeholder="شناسه یکتا (مانند reports-center)"><input id="moduleName" placeholder="نام ماژول"><input id="moduleCategory" placeholder="دسته‌بندی"><textarea id="moduleDescription" placeholder="شرح و هدف ماژول"></textarea><input id="moduleDeps" placeholder="وابستگی‌ها با ویرگول"><button id="addModule">ثبت به‌صورت پیش‌نویس</button></section>
 <section class="card"><h2>ثبت موتور درآمدی</h2><input id="engineKey" placeholder="شناسه یکتا (مانند annual-support)"><input id="engineName" placeholder="نام موتور"><input id="engineModel" placeholder="مدل درآمد"><input id="engineUnit" placeholder="واحد قیمت‌گذاری"><input id="engineLinks" placeholder="شناسه ماژول‌های مرتبط با ویرگول"><button id="addEngine">ثبت به‌صورت پیش‌نویس</button></section>
 </div>
+<div class="grid">
+<section class="card"><h2>تغییر وضعیت ماژول</h2><input id="moduleStatusKey" placeholder="شناسه دقیق ماژول"><select id="moduleStatus"><option value="validating">ارسال برای اعتبارسنجی</option><option value="enabled">فعال‌سازی با تأیید مالک</option><option value="suspended">تعلیق</option><option value="deprecated">بازنشسته‌سازی</option></select><button id="setModuleStatus">ثبت وضعیت ماژول</button></section>
+<section class="card"><h2>تغییر وضعیت موتور درآمدی</h2><input id="engineStatusKey" placeholder="شناسه دقیق موتور"><select id="engineStatus"><option value="validating">ارسال برای اعتبارسنجی</option><option value="enabled">فعال‌سازی با تأیید مالک</option><option value="suspended">تعلیق</option><option value="deprecated">بازنشسته‌سازی</option></select><button id="setEngineStatus">ثبت وضعیت موتور</button></section>
+</div>
 <div class="grid"><section class="card"><h2>ماژول‌ها</h2><pre id="modules"></pre></section><section class="card"><h2>موتورهای درآمدی</h2><pre id="engines"></pre></section></div>
 <section class="card"><h2>فرماندهی هوش مصنوعی</h2><p>بررسی وابستگی‌ها و ثبت یافته‌ها؛ هیچ تغییری در محیط تولید انجام نمی‌شود.</p><div class="actions"><button id="analyze">اجرای تحلیل</button><button id="findings" class="secondary">بارگذاری یافته‌ها</button></div><pre id="ai"></pre></section>
 <section class="card"><h2>سجل ممیزی</h2><pre id="audit"></pre></section>
@@ -23,4 +27,15 @@ $("addModule").onclick=async()=>{try{await api("/api/owner/modules","POST",{modu
 $("addEngine").onclick=async()=>{try{await api("/api/owner/revenue-engines","POST",{engine_key:$("engineKey").value,name:$("engineName").value,revenue_model:$("engineModel").value,pricing_unit:$("engineUnit").value,linked_module_keys:list($("engineLinks").value)});msg("موتور درآمدی به‌صورت پیش‌نویس ثبت شد.");await refresh()}catch(e){msg(e.message)}};
 $("analyze").onclick=async()=>{try{$("ai").textContent=JSON.stringify(await api("/api/ai-command/analyze","POST",{}),null,2);await refresh()}catch(e){msg(e.message)}};
 $("findings").onclick=async()=>{try{$("ai").textContent=JSON.stringify(await api("/api/ai-command/findings"),null,2)}catch(e){msg(e.message)}};
+
+async function setStatus(kind){
+ const isModule=kind==="module",key=$(isModule?"moduleStatusKey":"engineStatusKey").value.trim(),status=$(isModule?"moduleStatus":"engineStatus").value;
+ if(!key){msg("شناسه را وارد کنید.");return;}
+ if(status==="enabled"&&!window.confirm("فعال‌سازی این مورد را پس از بررسی کامل تأیید می‌کنید؟"))return;
+ const route="/api/owner/"+(isModule?"modules/":"revenue-engines/")+encodeURIComponent(key);
+ try{await api(route,"PATCH",{status,owner_approved:status==="enabled"});msg("وضعیت ثبت شد: "+key+" — "+status);await refresh();}
+ catch(e){msg(e.message);}
+}
+$("setModuleStatus").onclick=()=>setStatus("module");
+$("setEngineStatus").onclick=()=>setStatus("engine");
 </script></main></body></html>
