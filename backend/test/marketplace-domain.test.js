@@ -18,7 +18,8 @@ test("order quote uses integer minor units and refuses stock overrun", () => {
 
 test("order transitions are explicit and terminal states cannot be reopened", () => {
   assert.equal(transitionOrder("pending","confirmed"), "confirmed");
-  assert.equal(transitionOrder("confirmed","fulfilled"), "fulfilled");
+  assert.equal(transitionOrder("confirmed","processing"), "processing");
+  assert.equal(transitionOrder("processing","fulfilled"), "fulfilled");
   assert.throws(() => transitionOrder("pending","fulfilled"), /invalid_transition/);
   assert.throws(() => transitionOrder("cancelled","confirmed"), /terminal_order/);
 });
