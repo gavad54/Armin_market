@@ -10,7 +10,7 @@ const ui = fs.readFileSync(path.join(__dirname, "..", "owner-center.js"), "utf8"
 test("ARMIN_MARKET: service and database namespace remain product-specific", () => {
   assert.match(server, /const PRODUCT="ARMIN_MARKET"/);
   assert.ok(server.includes('P="armin_market"'));
-  assert.match(server, /const t=\{m:P+"_owner_modules",e:P+"_revenue_engines",a:P+"_owner_audit",f:P+"_ai_findings"\}/);
+  assert.ok(server.includes('const t={m:P+"_owner_modules",e:P+"_revenue_engines",a:P+"_owner_audit",f:P+"_ai_findings"};'));
 });
 
 test("ARMIN_MARKET: owner JWT requires issuer, audience, signature and allowlisted subject", () => {
