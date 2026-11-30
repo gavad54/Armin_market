@@ -41,8 +41,8 @@ class MarketCartTest {
         val second = MarketCart.add(first, MarketCartItem("DEMO-HEADSET", 50L))
         val updated = MarketCart.setQuantity(second, "DEMO-A24", 3)
 
-        assertEquals(4, MarketCart.itemCount(updated))
-        assertEquals(350L, MarketCart.totalToman(updated))
+        assertEquals(4L, MarketCart.itemCount(updated))
+        assertEquals(BigInteger.valueOf(350L), MarketCart.totalToman(updated))
         assertEquals(1, MarketCart.remove(updated, "DEMO-A24").size)
         assertEquals(emptyList<MarketCartLine>(), MarketCart.clear())
         val zeroQuantity = MarketCart.setQuantity(updated, "DEMO-A24", 0)
