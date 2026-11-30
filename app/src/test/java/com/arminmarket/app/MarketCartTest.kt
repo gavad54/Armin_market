@@ -1,5 +1,6 @@
 package com.arminmarket.app
 
+import java.math.BigInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -12,8 +13,8 @@ class MarketCartTest {
 
         assertEquals(1, cart.size)
         assertEquals(2, cart.single().quantity)
-        assertEquals(2, MarketCart.itemCount(cart))
-        assertEquals(25_600_000L, MarketCart.totalToman(cart))
+        assertEquals(2L, MarketCart.itemCount(cart))
+        assertEquals(BigInteger.valueOf(25_600_000L), MarketCart.totalToman(cart))
     }
 
     @Test
@@ -61,10 +62,16 @@ class MarketCartTest {
     }
 
     @Test
-    fun rejectsArithmeticOverflowInCartTotal() {
-        val cart = listOf(MarketCartLine("DEMO-1", Long.MAX_VALUE, 2))
-        assertThrows(ArithmeticException::class.java) {
-            MarketCart.totalToman(cart)
-        }
+    fun calculatesLargeCartTotalsExactlyBeyondLongRange() {
+        val cart = listOf(
+            MarketCartLine("DEMO-1", Long.MAX_VALUE, Int.MAX_VALUE),
+            MarketCartLine("DEMO-2", Long.MAX_VALUE, Int.MAX_VALUE)
+        )
+        val expected = BigInteger.valueOf(Long.MAX_VALUE)
+            .multiply(BigInteger.valueOf(Int.MAX_VALUE.toLong()))
+            .multiply(BigInteger.valueOf(2L))
+
+        assertEquals(expected, MarketCart.totalToman(cart))
+        assertEquals(Int.MAX_VALUE.toLong() * 2L, MarketCart.itemCount(cart))
     }
 }

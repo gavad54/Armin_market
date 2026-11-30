@@ -1,5 +1,7 @@
 package com.arminmarket.app
 
+import java.math.BigInteger
+
 /** Local cart rules for the current demo catalog. No order or payment is submitted. */
 data class MarketCartItem(
     val sku: String,
@@ -40,16 +42,19 @@ object MarketCart {
 
     fun clear(): List<MarketCartLine> = emptyList()
 
-    fun itemCount(lines: List<MarketCartLine>): Int =
-        lines.fold(0) { total, line ->
-            require(line.quantity > 0) { "INVALID_QUANTITY" }
-            Math.addExact(total, line.quantity)
-        }
-
-    fun totalToman(lines: List<MarketCartLine>): Long =
+    fun itemCount(lines: List<MarketCartLine>): Long =
         lines.fold(0L) { total, line ->
             require(line.quantity > 0) { "INVALID_QUANTITY" }
+            Math.addExact(total, line.quantity.toLong())
+        }
+
+    fun totalToman(lines: List<MarketCartLine>): BigInteger =
+        lines.fold(BigInteger.ZERO) { total, line ->
+            require(line.quantity > 0) { "INVALID_QUANTITY" }
             require(line.unitPriceToman >= 0) { "INVALID_PRICE" }
-            Math.addExact(total, Math.multiplyExact(line.unitPriceToman, line.quantity.toLong()))
+            total.add(
+                BigInteger.valueOf(line.unitPriceToman)
+                    .multiply(BigInteger.valueOf(line.quantity.toLong()))
+            )
         }
 }

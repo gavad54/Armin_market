@@ -547,7 +547,7 @@ private fun MarketIntelligenceScreen(onNotice: (String) -> Unit) {
 }
 
 @Composable
-private fun ProfileScreen(cartCount: Int, onOrders: () -> Unit, onCart: () -> Unit, onNotice: (String) -> Unit) {
+private fun ProfileScreen(cartCount: Long, onOrders: () -> Unit, onCart: () -> Unit, onNotice: (String) -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
