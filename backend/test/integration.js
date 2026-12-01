@@ -78,9 +78,25 @@ async function request(path, method="GET", body, bearer=true, authToken=token) {
   const stockAfterCancel=await request("/api/seller/listings","GET",undefined,true,sellerToken);
   assert.equal(stockAfterCancel.body.listings[0].stock,2);
   assert.equal((await request("/api/owner/orders/"+secondOrder.body.order.id+"/status","PATCH",{status:"confirmed"})).status,409);
+  assert.equal((await request("/api/buyer/cart/items","POST",{listingId:sellerCreated.body.listing.id,quantity:1},false)).status,403);
+  const cartAdded=await request("/api/buyer/cart/items","POST",{listingId:sellerCreated.body.listing.id,quantity:1},true,buyerToken);
+  assert.equal(cartAdded.status,201);
+  const buyerCart=await request("/api/buyer/cart","GET",undefined,true,buyerToken);
+  assert.equal(buyerCart.status,200);assert.equal(buyerCart.body.items.length,1);assert.equal(buyerCart.body.items[0].quantity,1);
+  const isolatedCart=await request("/api/buyer/cart","GET",undefined,true,buyerOtherToken);
+  assert.equal(isolatedCart.status,200);assert.equal(isolatedCart.body.items.length,0);
+  const checkout=await request("/api/buyer/orders","POST",{fromCart:true},true,buyerToken);
+  assert.equal(checkout.status,201);assert.equal(checkout.body.order.payment_status,"unpaid");assert.equal(Number(checkout.body.order.total_minor),12500);
+  const emptyCart=await request("/api/buyer/cart","GET",undefined,true,buyerToken);
+  assert.equal(emptyCart.body.items.length,0);
+  const cancelCheckout=await request("/api/owner/orders/"+checkout.body.order.id+"/status","PATCH",{status:"cancelled"});
+  assert.equal(cancelCheckout.status,200);
+  const stockAfterCheckoutCancel=await request("/api/seller/listings","GET",undefined,true,sellerToken);
+  assert.equal(stockAfterCheckoutCancel.body.listings[0].stock,2);
 
 
 
-  console.log("PASS: PostgreSQL-backed owner and marketplace integration (owner auth, seller and buyer isolation, public catalog, listing moderation, transactional order creation, stock protection, order lifecycle, audit, AI analysis)");
+
+  console.log("PASS: PostgreSQL-backed owner and marketplace integration (owner auth, seller and buyer isolation, public catalog, listing moderation, transactional order creation, stock protection, cart isolation, cart checkout, order lifecycle, stock restoration, audit, AI analysis)");
  }catch(error){console.error(error.stack||error);console.error(logs);process.exitCode=1;}finally{child.kill("SIGTERM");}
 })();
