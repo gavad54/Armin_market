@@ -2,6 +2,11 @@ package com.arminmarket.app
 
 import java.math.BigInteger
 
+/** Shared persistence/domain limit; keep cart operations and snapshots consistent. */
+internal object MarketCartLimits {
+    const val MAX_LINES = 500
+}
+
 /** Local cart rules for the current demo catalog. No order or payment is submitted. */
 data class MarketCartItem(
     val sku: String,
@@ -21,6 +26,7 @@ object MarketCart {
 
         val existing = lines.firstOrNull { it.sku == item.sku }
         if (existing == null) {
+            require(lines.size < MarketCartLimits.MAX_LINES) { "CART_LINE_LIMIT" }
             return lines + MarketCartLine(item.sku, item.unitPriceToman, 1)
         }
         require(existing.unitPriceToman == item.unitPriceToman) { "CART_PRICE_CHANGED" }
