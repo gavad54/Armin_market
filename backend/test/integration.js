@@ -42,10 +42,13 @@ async function request(path, method="GET", body, bearer=true, authToken=token) {
   assert.equal(publicListings.status,200);assert.deepEqual(publicListings.body.listings,[]);
   assert.equal((await request("/api/seller/listings","POST",{title:"Test listing",priceMinor:12500,stock:4,currency:"IRR"},false)).status,403);
   const sellerCreated=await request("/api/seller/listings","POST",{title:"Test listing",description:"Integration listing",priceMinor:12500,stock:4,currency:"IRR"},true,sellerToken);
-  assert.equal(sellerCreated.status,201);assert.equal(sellerCreated.body.listing.seller_id,sellerId);
+  assert.equal(sellerCreated.status,201);assert.equal(sellerCreated.body.listing.seller_id,sellerId);assert.equal(sellerCreated.body.listing.status,"pending_review");
   const publicAfterCreate=await request("/api/marketplace/listings","GET",undefined,false);
-  assert.equal(publicAfterCreate.status,200);assert.equal(publicAfterCreate.body.listings.length,1);
-  assert.equal(publicAfterCreate.body.listings[0].status,"published");
+  assert.equal(publicAfterCreate.status,200);assert.equal(publicAfterCreate.body.listings.length,0);
+  const ownerApproval=await request("/api/owner/listings/"+sellerCreated.body.listing.id+"/status","PATCH",{status:"published",owner_approved:true});
+  assert.equal(ownerApproval.status,200);assert.equal(ownerApproval.body.listing.status,"published");
+  const publicAfterApproval=await request("/api/marketplace/listings","GET",undefined,false);
+  assert.equal(publicAfterApproval.status,200);assert.equal(publicAfterApproval.body.listings.length,1);
   const sellerOwn=await request("/api/seller/listings","GET",undefined,true,sellerToken);
   assert.equal(sellerOwn.status,200);assert.equal(sellerOwn.body.listings.length,1);
   const otherSellerToken=jwt.sign({sub:"other-seller",role:"seller"},sellerSecret,{issuer:"armin_market-seller-auth",audience:"armin_market-seller-api",expiresIn:"5m"});
