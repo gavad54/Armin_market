@@ -71,6 +71,14 @@ async function request(path, method="GET", body, bearer=true, authToken=token) {
   const buyerOtherToken=jwt.sign({sub:"other-buyer",role:"buyer"},buyerSecret,{issuer:"armin_market-buyer-auth",audience:"armin_market-buyer-api",expiresIn:"5m"});
   const otherBuyerOrders=await request("/api/buyer/orders","GET",undefined,true,buyerOtherToken);
   assert.equal(otherBuyerOrders.status,200);assert.equal(otherBuyerOrders.body.orders.length,0);
+  const secondOrder=await request("/api/buyer/orders","POST",{lines:[{listingId:sellerCreated.body.listing.id,quantity:1}]},true,buyerToken);
+  assert.equal(secondOrder.status,201);
+  const cancelSecond=await request("/api/owner/orders/"+secondOrder.body.order.id+"/status","PATCH",{status:"cancelled"});
+  assert.equal(cancelSecond.status,200);assert.equal(cancelSecond.body.order.status,"cancelled");
+  const stockAfterCancel=await request("/api/seller/listings","GET",undefined,true,sellerToken);
+  assert.equal(stockAfterCancel.body.listings[0].stock,2);
+  assert.equal((await request("/api/owner/orders/"+secondOrder.body.order.id+"/status","PATCH",{status:"confirmed"})).status,409);
+
 
 
   console.log("PASS: PostgreSQL-backed owner and marketplace integration (owner auth, seller and buyer isolation, public catalog, listing moderation, transactional order creation, stock protection, order lifecycle, audit, AI analysis)");
