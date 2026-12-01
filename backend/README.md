@@ -2,11 +2,11 @@
 
 Dedicated product-owned API service. It does not share databases or control planes with other products.
 
-Required environment: `DATABASE_URL`, `OWNER_JWT_SECRET`, `OWNER_USER_IDS`, `SELLER_JWT_SECRET`, optional `PORT`. Owner JWT must be signed by the trusted owner identity issuer with issuer `armin_market-auth` and audience `armin_market-owner`; subject must match the owner allowlist. Seller JWT must be signed by the trusted seller identity issuer with issuer `armin_market-seller-auth`, audience `armin_market-seller-api`, and claim `role=seller`; subject is the seller ID. No login or token-minting endpoint is exposed.
+Required environment: `DATABASE_URL`, `OWNER_JWT_SECRET`, `OWNER_USER_IDS`, `SELLER_JWT_SECRET`, `BUYER_JWT_SECRET`, optional `PORT`. Owner JWT must be signed by the trusted owner identity issuer with issuer `armin_market-auth` and audience `armin_market-owner`; subject must match the owner allowlist. Seller JWT must be signed by the trusted seller identity issuer with issuer `armin_market-seller-auth`, audience `armin_market-seller-api`, and claim `role=seller`; subject is the seller ID. Buyer JWT must be signed by the trusted buyer identity issuer with issuer `armin_market-buyer-auth`, audience `armin_market-buyer-api`, and claim `role=buyer`; subject is the buyer ID. No login or token-minting endpoint is exposed.
 
-Routes: `GET /health`; public catalog `GET /api/marketplace/listings?q=&limit=`; seller-scoped `GET|POST /api/seller/listings`; owner moderation `PATCH /api/owner/listings/:id/status`; owner center `GET /api/owner/profile`, `GET|POST /api/owner/modules`, `PATCH /api/owner/modules/:key`, `GET|POST /api/owner/revenue-engines`, `POST /api/ai-command/analyze`, `GET /api/owner/audit`.
+Routes: `GET /health`; public catalog `GET /api/marketplace/listings?q=&limit=`; seller-scoped `GET|POST /api/seller/listings`; buyer-scoped `GET|POST /api/buyer/orders`; owner order transitions `PATCH /api/owner/orders/:id/status`; owner listing moderation `PATCH /api/owner/listings/:id/status`; owner center `GET /api/owner/profile`, `GET|POST /api/owner/modules`, `PATCH /api/owner/modules/:key`, `GET|POST /api/owner/revenue-engines`, `POST /api/ai-command/analyze`, `GET /api/owner/audit`.
 
-New entries are drafts. Activation requires explicit owner approval. AI performs dependency-integrity analysis only; no production deployment, data deletion, payments, or business mutations. Deploy only after connecting the existing app authentication, dedicated PostgreSQL, TLS, backups/restore, monitoring, rate limiting and integration tests.
+New entries are drafts. Activation requires explicit owner approval. AI performs dependency-integrity analysis only; no production deployment, data deletion, payments, or autonomous business mutations. Deploy only after connecting the existing app authentication, dedicated PostgreSQL, TLS, backups/restore, monitoring, rate limiting and integration tests.
 
 Run: `npm install && npm run check && npm start`.
 
@@ -46,3 +46,24 @@ Run: `npm install && npm run check && npm start`.
 - آگهی جدید ابتدا pending_review است؛ انتشار فقط با تأیید صریح مالک از مسیر PATCH /api/owner/listings/:id/status ممکن است و در audit ثبت می‌شود.
 - قرارداد JWT فروشنده هنوز باید به صادرکننده هویت واقعی اپ متصل شود؛ توکن آزمایشی CI مدرک اتصال Android نیست.
 - سبد خرید، هویت خریدار، سفارش، رزرو موجودی، پرداخت، ارسال و بازپرداخت هنوز پیاده‌سازی نشده‌اند.
+
+
+## Buyer order API (transactional initial checkout)
+
+- Buyer identity is verified by a separately scoped JWT; buyer ID is taken only from the verified subject.
+- `POST /api/buyer/orders` accepts listing IDs and quantities, then locks published listings in PostgreSQL, validates stock and integer minor-unit totals, creates the order and immutable line snapshots, and decrements stock in one transaction.
+- If any listing is unavailable, the quantity is invalid, stock is insufficient, currencies differ, or an amount exceeds safe integer bounds, the transaction is rolled back.
+- `GET /api/buyer/orders` returns only orders belonging to the authenticated buyer.
+- Owner order lifecycle is explicit: pending → confirmed → processing → fulfilled, with cancellation permitted only before terminal state. Cancellation restores reserved stock in a transaction and is audited.
+- New orders have `payment_status=unpaid`. This API does not charge money, create a payment session, or claim that payment was received.
+- This is a direct order-creation API, not a persisted cart UI. Payment provider, shipping integration, refunds, buyer registration/login issuer, and Android UI wiring remain out of scope until their providers and identity contract are connected.
+
+
+### قرارداد سفارش و خریدار
+- متغیر `BUYER_JWT_SECRET` باید از صادرکننده هویت واقعی خریدار تأمین شود؛ `iss=armin_market-buyer-auth`، `aud=armin_market-buyer-api` و `role=buyer` الزامی است.
+- `POST /api/buyer/orders` سفارش را در یک تراکنش PostgreSQL ثبت می‌کند؛ موجودی کالاهای منتشرشده قفل و کنترل می‌شود و موجودی فقط پس از اعتبارسنجی کامل کاهش می‌یابد.
+- در صورت کمبود موجودی یا خطای اعتبارسنجی، کل تراکنش بازگردانی می‌شود.
+- `GET /api/buyer/orders` فقط سفارش‌های خریدار احراز هویت‌شده را برمی‌گرداند.
+- وضعیت سفارش: pending، confirmed، processing، fulfilled؛ لغو در مراحل مجاز، موجودی رزروشده را بازمی‌گرداند و رویداد ممیزی ایجاد می‌کند.
+- وضعیت پرداخت همه سفارش‌های جدید unpaid است؛ هیچ درگاه یا دریافت وجهی متصل نشده است.
+- این API هنوز سبد خرید پایدار یا رابط Android نیست. اتصال ورود واقعی خریدار، UI، پرداخت، حمل، بازپرداخت و UAT باقی مانده‌اند.
