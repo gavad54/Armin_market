@@ -5,12 +5,15 @@ const jwt = require("jsonwebtoken");
 const secret = "integration-only-secret-not-for-production";
 const sellerSecret = "integration-only-seller-secret-not-for-production";
 const sellerId = "integration-seller-1";
+const buyerSecret = "integration-only-buyer-secret-not-for-production";
+const buyerId = "integration-buyer-1";
+const buyerToken = jwt.sign({sub:buyerId,role:"buyer"},buyerSecret,{issuer:"armin_market-buyer-auth",audience:"armin_market-buyer-api",expiresIn:"5m"});
 const sellerToken = jwt.sign({sub:sellerId,role:"seller"}, sellerSecret, {issuer:"armin_market-seller-auth", audience:"armin_market-seller-api", expiresIn:"5m"});
 const ownerId = "integration-owner-1";
 const token = jwt.sign({sub: ownerId}, secret, {issuer: process.env.TEST_ISSUER, audience: process.env.TEST_AUDIENCE, expiresIn: "5m"});
 const port = Number(process.env.TEST_PORT || 3317);
 const base = `http://127.0.0.1:${port}`;
-const child = spawn(process.execPath, ["server.js"], {cwd: __dirname + "/..", env: {...process.env, PORT: String(port), OWNER_JWT_SECRET: secret, OWNER_USER_IDS: ownerId, SELLER_JWT_SECRET: sellerSecret}, stdio: ["ignore","pipe","pipe"]});
+const child = spawn(process.execPath, ["server.js"], {cwd: __dirname + "/..", env: {...process.env, PORT: String(port), OWNER_JWT_SECRET: secret, OWNER_USER_IDS: ownerId, SELLER_JWT_SECRET: sellerSecret, BUYER_JWT_SECRET: buyerSecret}, stdio: ["ignore","pipe","pipe"]});
 let logs = "";
 child.stdout.on("data", x => logs += x);
 child.stderr.on("data", x => logs += x);
@@ -54,7 +57,22 @@ async function request(path, method="GET", body, bearer=true, authToken=token) {
   const otherSellerToken=jwt.sign({sub:"other-seller",role:"seller"},sellerSecret,{issuer:"armin_market-seller-auth",audience:"armin_market-seller-api",expiresIn:"5m"});
   const otherSeller=await request("/api/seller/listings","GET",undefined,true,otherSellerToken);
   assert.equal(otherSeller.status,200);assert.equal(otherSeller.body.listings.length,0);
+  assert.equal((await request("/api/buyer/orders","POST",{lines:[{listingId:sellerCreated.body.listing.id,quantity:2}],shippingMinor:0},false)).status,403);
+  const buyerOrder=await request("/api/buyer/orders","POST",{lines:[{listingId:sellerCreated.body.listing.id,quantity:2}],shippingMinor:0},true,buyerToken);
+  assert.equal(buyerOrder.status,201);assert.equal(buyerOrder.body.order.buyer_id,buyerId);assert.equal(buyerOrder.body.order.status,"pending");assert.equal(buyerOrder.body.order.payment_status,"unpaid");assert.equal(Number(buyerOrder.body.order.total_minor),25000);
+  const oversell=await request("/api/buyer/orders","POST",{lines:[{listingId:sellerCreated.body.listing.id,quantity:3}]},true,buyerToken);
+  assert.equal(oversell.status,409);
+  const buyerOrders=await request("/api/buyer/orders","GET",undefined,true,buyerToken);
+  assert.equal(buyerOrders.status,200);assert.equal(buyerOrders.body.orders.length,1);
+  const ownerConfirm=await request("/api/owner/orders/"+buyerOrder.body.order.id+"/status","PATCH",{status:"confirmed"});
+  assert.equal(ownerConfirm.status,200);assert.equal(ownerConfirm.body.order.status,"confirmed");
+  const ownerFulfill=await request("/api/owner/orders/"+buyerOrder.body.order.id+"/status","PATCH",{status:"fulfilled"});
+  assert.equal(ownerFulfill.status,409);
+  const buyerOtherToken=jwt.sign({sub:"other-buyer",role:"buyer"},buyerSecret,{issuer:"armin_market-buyer-auth",audience:"armin_market-buyer-api",expiresIn:"5m"});
+  const otherBuyerOrders=await request("/api/buyer/orders","GET",undefined,true,buyerOtherToken);
+  assert.equal(otherBuyerOrders.status,200);assert.equal(otherBuyerOrders.body.orders.length,0);
 
-  console.log("PASS: PostgreSQL-backed owner and marketplace integration (owner auth, seller isolation, public catalog, listing creation, draft approval, audit, AI analysis)");
+
+  console.log("PASS: PostgreSQL-backed owner and marketplace integration (owner auth, seller and buyer isolation, public catalog, listing moderation, transactional order creation, stock protection, order lifecycle, audit, AI analysis)");
  }catch(error){console.error(error.stack||error);console.error(logs);process.exitCode=1;}finally{child.kill("SIGTERM");}
 })();
