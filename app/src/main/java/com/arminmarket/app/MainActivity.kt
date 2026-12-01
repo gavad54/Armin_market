@@ -70,25 +70,37 @@ private fun ArminMarketApp() {
     val cartPreferences = remember(appContext) {
         appContext.getSharedPreferences("armin_market_cart", android.content.Context.MODE_PRIVATE)
     }
-    var cart by remember {
-        mutableStateOf(
-            runCatching { MarketCartSnapshotCodec.decode(cartPreferences.getString("snapshot", null)) }
-                .getOrDefault(emptyList())
+    val restoredCart = remember(cartPreferences) {
+        val snapshot = cartPreferences.getString("snapshot", null)
+        runCatching { MarketCartSnapshotCodec.decode(snapshot) }.fold(
+            onSuccess = { it to false },
+            onFailure = { emptyList<MarketCartLine>() to !snapshot.isNullOrBlank() }
         )
     }
+    var cart by remember { mutableStateOf(restoredCart.first) }
+    var cartRestoreBlocked by remember { mutableStateOf(restoredCart.second) }
     var requestTitle by remember { mutableStateOf("") }
     var requestSent by remember { mutableStateOf(false) }
     var selectedProduct by remember { mutableStateOf<MarketProduct?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
 
     fun saveCart(updatedCart: List<MarketCartLine>) {
+        if (cartRestoreBlocked && updatedCart.isNotEmpty()) {
+            notice = "سبد ذخیره‌شده با نسخه فعلی سازگار نیست؛ تا پاک‌سازی صریح، داده قبلی بازنویسی نمی‌شود."
+            return
+        }
         cartPreferences.edit()
             .putString("snapshot", MarketCartSnapshotCodec.encode(updatedCart))
             .apply()
         cart = updatedCart
+        cartRestoreBlocked = false
     }
 
     fun addProductToCart(product: MarketProduct) {
+        if (cartRestoreBlocked) {
+            notice = "سبد قبلی با این نسخه سازگار نیست؛ ابتدا درباره پاک‌سازی آن تصمیم بگیرید."
+            return
+        }
         try {
             val updatedCart = MarketCart.add(cart, MarketCartItem(product.sku, product.priceToman))
             saveCart(updatedCart)
@@ -178,7 +190,7 @@ private fun ArminMarketApp() {
                     3 -> OffersScreen { notice = "انتخاب پیشنهاد در نسخه نمایشی ثبت شد؛ هنوز معامله واقعی انجام نمی‌شود." }
                     5 -> MarketIntelligenceScreen { notice = it }
                     6 -> CartScreen(
-                        cart = cart, products = products,
+                        cart = cart, products = products, restoreBlocked = cartRestoreBlocked,
                         onQuantity = { sku, quantity ->
                             runCatching { saveCart(MarketCart.setQuantity(cart, sku, quantity)) }
                                 .onFailure { notice = "تغییر تعداد انجام نشد." }
@@ -598,7 +610,7 @@ private fun ProfileScreen(cartCount: Long, onOrders: () -> Unit, onCart: () -> U
 
 @Composable
 private fun CartScreen(
-    cart: List<MarketCartLine>, products: List<MarketProduct>,
+    cart: List<MarketCartLine>, products: List<MarketProduct>, restoreBlocked: Boolean,
     onQuantity: (String, Int) -> Unit, onRemove: (String) -> Unit,
     onClear: () -> Unit, onNotice: (String) -> Unit
 ) {
@@ -611,8 +623,26 @@ private fun CartScreen(
                 Text("اطلاعات فقط روی همین دستگاه ذخیره می‌شود؛ سفارش و پرداخت واقعی فعال نیست.", color = Muted, fontSize = 11.sp)
             }
         }
+        if (restoreBlocked) {
+            item {
+                Surface(color = Color(0xFFFFF8E7), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, Color(0xFFE9D7A6))) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("سبد ذخیره‌شده با نسخه فعلی سازگار نیست", color = Ink, fontWeight = FontWeight.Bold)
+                        Text("داده قبلی دست‌نخورده نگه داشته شده و تا پاک‌سازی صریح، سبد جدید روی آن نوشته نمی‌شود.", color = Muted, fontSize = 12.sp)
+                        OutlinedButton(onClick = onClear, modifier = Modifier.fillMaxWidth()) {
+                            Text("پاک‌کردن سبد ناسازگار و شروع دوباره")
+                        }
+                    }
+                }
+            }
+        }
         if (cart.isEmpty()) {
-            item { EmptyState("سبد شما خالی است", "از بخش محصولات، کالاهای موردنظر را اضافه کنید.") }
+            item {
+                EmptyState(
+                    if (restoreBlocked) "سبد قبلی قابل نمایش نیست" else "سبد شما خالی است",
+                    if (restoreBlocked) "برای شروع سبد جدید، پاک‌سازی صریح را انتخاب کنید." else "از بخش محصولات، کالاهای موردنظر را اضافه کنید."
+                )
+            }
         } else {
             items(cart, key = { it.sku }) { line ->
                 val product = productNames[line.sku]
