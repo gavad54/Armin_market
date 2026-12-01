@@ -36,7 +36,7 @@ object MarketCartSnapshotCodec {
         require(snapshot.length <= MAX_SNAPSHOT_CHARS) { "SNAPSHOT_TOO_LARGE" }
 
         val rows = snapshot.split('\n')
-        if (rows.firstOrNull() != VERSION) return emptyList()
+        if (rows.firstOrNull() != VERSION) throw IllegalArgumentException("UNSUPPORTED_SNAPSHOT_VERSION")
         require(rows.size - 1 <= MAX_LINES) { "CART_LINE_LIMIT" }
 
         val seen = mutableSetOf<String>()
