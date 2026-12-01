@@ -3,17 +3,20 @@ const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
 const jwt = require("jsonwebtoken");
 const secret = "integration-only-secret-not-for-production";
+const sellerSecret = "integration-only-seller-secret-not-for-production";
+const sellerId = "integration-seller-1";
+const sellerToken = jwt.sign({sub:sellerId,role:"seller"}, sellerSecret, {issuer:"armin_market-seller-auth", audience:"armin_market-seller-api", expiresIn:"5m"});
 const ownerId = "integration-owner-1";
 const token = jwt.sign({sub: ownerId}, secret, {issuer: process.env.TEST_ISSUER, audience: process.env.TEST_AUDIENCE, expiresIn: "5m"});
 const port = Number(process.env.TEST_PORT || 3317);
 const base = `http://127.0.0.1:${port}`;
-const child = spawn(process.execPath, ["server.js"], {cwd: __dirname + "/..", env: {...process.env, PORT: String(port), OWNER_JWT_SECRET: secret, OWNER_USER_IDS: ownerId}, stdio: ["ignore","pipe","pipe"]});
+const child = spawn(process.execPath, ["server.js"], {cwd: __dirname + "/..", env: {...process.env, PORT: String(port), OWNER_JWT_SECRET: secret, OWNER_USER_IDS: ownerId, SELLER_JWT_SECRET: sellerSecret}, stdio: ["ignore","pipe","pipe"]});
 let logs = "";
 child.stdout.on("data", x => logs += x);
 child.stderr.on("data", x => logs += x);
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-async function request(path, method="GET", body, bearer=true) {
- const response=await fetch(base+path,{method,headers:{...(body?{"content-type":"application/json"}:{}),...(bearer?{authorization:"Bearer "+token}:{})},body:body?JSON.stringify(body):undefined});
+async function request(path, method="GET", body, bearer=true, authToken=token) {
+ const response=await fetch(base+path,{method,headers:{...(body?{"content-type":"application/json"}:{}),...(bearer?{authorization:"Bearer "+authToken}:{})},body:body?JSON.stringify(body):undefined});
  return {status:response.status,body:await response.json()};
 }
 (async()=>{
@@ -35,6 +38,20 @@ async function request(path, method="GET", body, bearer=true) {
   const findings=await request("/api/ai-command/findings");assert.ok(findings.body.findings.some(x=>x.target_key==="integration-module"));
   const audit=await request("/api/owner/audit");assert.ok(audit.body.events.some(x=>x.action==="module.created"));assert.ok(audit.body.events.some(x=>x.action==="revenue.enabled"));
   assert.equal((await request("/api/ai-command/overview")).status,200);
-  console.log("PASS: PostgreSQL-backed owner API integration (auth, CRUD, draft approval, audit, AI analysis, overview)");
+  const publicListings=await request("/api/marketplace/listings","GET",undefined,false);
+  assert.equal(publicListings.status,200);assert.deepEqual(publicListings.body.listings,[]);
+  assert.equal((await request("/api/seller/listings","POST",{title:"Test listing",priceMinor:12500,stock:4,currency:"IRR"},false)).status,403);
+  const sellerCreated=await request("/api/seller/listings","POST",{title:"Test listing",description:"Integration listing",priceMinor:12500,stock:4,currency:"IRR"},true,sellerToken);
+  assert.equal(sellerCreated.status,201);assert.equal(sellerCreated.body.listing.seller_id,sellerId);
+  const publicAfterCreate=await request("/api/marketplace/listings","GET",undefined,false);
+  assert.equal(publicAfterCreate.status,200);assert.equal(publicAfterCreate.body.listings.length,1);
+  assert.equal(publicAfterCreate.body.listings[0].status,"published");
+  const sellerOwn=await request("/api/seller/listings","GET",undefined,true,sellerToken);
+  assert.equal(sellerOwn.status,200);assert.equal(sellerOwn.body.listings.length,1);
+  const otherSellerToken=jwt.sign({sub:"other-seller",role:"seller"},sellerSecret,{issuer:"armin_market-seller-auth",audience:"armin_market-seller-api",expiresIn:"5m"});
+  const otherSeller=await request("/api/seller/listings","GET",undefined,true,otherSellerToken);
+  assert.equal(otherSeller.status,200);assert.equal(otherSeller.body.listings.length,0);
+
+  console.log("PASS: PostgreSQL-backed owner and marketplace integration (owner auth, seller isolation, public catalog, listing creation, draft approval, audit, AI analysis)");
  }catch(error){console.error(error.stack||error);console.error(logs);process.exitCode=1;}finally{child.kill("SIGTERM");}
 })();
