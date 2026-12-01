@@ -36,7 +36,7 @@ Run: `npm install && npm run check && npm start`.
 - Public read-only catalog: GET /api/marketplace/listings; only owner-approved published listings are visible. Optional q search and bounded limit (1–50).
 - Seller listing creation: POST /api/seller/listings; seller identity comes only from the verified JWT subject, never from request JSON. New listings enter pending_review.
 - Seller listing read: GET /api/seller/listings; database query is scoped to the verified seller subject.
-- Owner moderation: PATCH /api/owner/listings/:id/status; publishing requires owner_approved: true; every moderation change is written to the owner audit table.
+- Owner moderation: PATCH /api/owner/listings/:id/status; publishing requires owner_approved: true; seller listing creation and owner moderation are written to the owner audit table.
 - Seller JWT contract is a proposed integration boundary, not evidence that Android seller sign-in currently issues these tokens. Connect the actual seller identity provider before any live deployment.
 - Persistent buyer cart API: `GET|DELETE /api/buyer/cart`, `POST /api/buyer/cart/items`, and `DELETE /api/buyer/cart/items/:listingId`. Cart identity is derived from the buyer JWT. Cart item quantities are checked against currently published listing stock; checkout revalidates stock under row locks.
 - `POST /api/buyer/orders` accepts either explicit lines or `{fromCart:true}`. Successful cart checkout creates the order and line snapshots, reserves stock, and empties the buyer cart in one transaction.
@@ -56,7 +56,7 @@ Run: `npm install && npm run check && npm start`.
 - `POST /api/buyer/orders` accepts listing IDs and quantities, then locks published listings in PostgreSQL, validates stock and integer minor-unit totals, creates the order and immutable line snapshots, and decrements stock in one transaction.
 - If any listing is unavailable, the quantity is invalid, stock is insufficient, currencies differ, or an amount exceeds safe integer bounds, the transaction is rolled back.
 - `GET /api/buyer/orders` returns only orders belonging to the authenticated buyer.
-- Owner order lifecycle is explicit: pending → confirmed → processing → fulfilled, with cancellation permitted only before terminal state. Cancellation restores reserved stock in a transaction and is audited.
+- Seller listing creation and buyer order creation are both written to the owner audit table. Owner order lifecycle is explicit: pending → confirmed → processing → fulfilled, with cancellation permitted only before terminal state. Cancellation restores reserved stock in a transaction and is audited.
 - New orders have `payment_status=unpaid`. This API does not charge money, create a payment session, or claim that payment was received.
 - This is a direct order-creation API, not a persisted cart UI. Payment provider, shipping integration, refunds, buyer registration/login issuer, and Android UI wiring remain out of scope until their providers and identity contract are connected.
 
