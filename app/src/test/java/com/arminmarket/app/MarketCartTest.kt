@@ -62,6 +62,21 @@ class MarketCartTest {
     }
 
     @Test
+    fun enforcesSnapshotLineLimitBeforeAddingAnotherSku() {
+        val fullCart = (1..MarketCartLimits.MAX_LINES).map { index ->
+            MarketCartLine("SKU${index.toString().padStart(3, '0')}", 100L, 1)
+        }
+
+        assertThrows(IllegalArgumentException::class.java) {
+            MarketCart.add(fullCart, MarketCartItem("NEW-SKU", 100L))
+        }
+
+        val updatedExistingLine = MarketCart.add(fullCart, MarketCartItem("SKU001", 100L))
+        assertEquals(MarketCartLimits.MAX_LINES, updatedExistingLine.size)
+        assertEquals(2, updatedExistingLine.first().quantity)
+    }
+
+    @Test
     fun calculatesLargeCartTotalsExactlyBeyondLongRange() {
         val cart = listOf(
             MarketCartLine("DEMO-1", Long.MAX_VALUE, Int.MAX_VALUE),
