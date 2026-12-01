@@ -104,6 +104,10 @@ async function request(path, method="GET", body, bearer=true, authToken=token) {
   assert.deepEqual(simultaneous.map(x=>x.status).sort(),[201,409]);
   const scarceStock=await request("/api/seller/listings","GET",undefined,true,sellerToken);
   assert.equal(scarceStock.body.listings.find(x=>String(x.id)===String(scarceListing.body.listing.id)).stock,0);
+  const marketplaceAudit=await request("/api/owner/audit");
+  assert.ok(marketplaceAudit.body.events.some(x=>x.action==="listing.created"));
+  assert.ok(marketplaceAudit.body.events.some(x=>x.action==="order.created"));
+
 
 
 
