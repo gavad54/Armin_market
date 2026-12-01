@@ -77,5 +77,5 @@ Run: `npm install && npm run check && npm start`.
 - `POST /api/buyer/cart/items` sets the desired quantity for one published listing; `GET /api/buyer/cart` reads only the current buyer's items; DELETE routes remove one item or clear the cart.
 - Checkout can use explicit order lines or `{ "fromCart": true }`. Cart contents are re-read in the checkout transaction, listing rows are locked, stock is checked again, order lines are snapshotted, stock is decremented, and the cart is cleared only after all writes succeed.
 - Any invalid item, unavailable listing, insufficient stock or failed insert rolls the entire transaction back.
-- CI verifies buyer cart isolation, cart checkout, order cancellation and stock restoration against PostgreSQL 16.
+- CI verifies buyer cart isolation, cart checkout, concurrent attempts to buy the last unit (only one succeeds), order cancellation and stock restoration against PostgreSQL 16.
 - This is the backend contract only; the Android buyer cart and checkout screens still need to be wired to these endpoints.
