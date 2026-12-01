@@ -2,9 +2,9 @@
 
 Dedicated product-owned API service. It does not share databases or control planes with other products.
 
-Required environment: `DATABASE_URL`, `OWNER_JWT_SECRET`, `OWNER_USER_IDS`, optional `PORT`. JWT must be signed by the product's trusted identity issuer with issuer `armin_market-auth` and audience `armin_market-owner`. Subject must match the owner allowlist. No login or token-minting endpoint is exposed.
+Required environment: `DATABASE_URL`, `OWNER_JWT_SECRET`, `OWNER_USER_IDS`, `SELLER_JWT_SECRET`, optional `PORT`. Owner JWT must be signed by the trusted owner identity issuer with issuer `armin_market-auth` and audience `armin_market-owner`; subject must match the owner allowlist. Seller JWT must be signed by the trusted seller identity issuer with issuer `armin_market-seller-auth`, audience `armin_market-seller-api`, and claim `role=seller`; subject is the seller ID. No login or token-minting endpoint is exposed.
 
-Routes: `GET /health`, `GET /api/owner/profile`, `GET|POST /api/owner/modules`, `PATCH /api/owner/modules/:key`, `GET|POST /api/owner/revenue-engines`, `POST /api/ai-command/analyze`, `GET /api/owner/audit`.
+Routes: `GET /health`; public catalog `GET /api/marketplace/listings?q=&limit=`; seller-scoped `GET|POST /api/seller/listings`; owner moderation `PATCH /api/owner/listings/:id/status`; owner center `GET /api/owner/profile`, `GET|POST /api/owner/modules`, `PATCH /api/owner/modules/:key`, `GET|POST /api/owner/revenue-engines`, `POST /api/ai-command/analyze`, `GET /api/owner/audit`.
 
 New entries are drafts. Activation requires explicit owner approval. AI performs dependency-integrity analysis only; no production deployment, data deletion, payments, or business mutations. Deploy only after connecting the existing app authentication, dedicated PostgreSQL, TLS, backups/restore, monitoring, rate limiting and integration tests.
 
@@ -30,3 +30,19 @@ Run: `npm install && npm run check && npm start`.
 
 ### گیت پیش از استقرار
 پیش از اتصال به کاربران واقعی، اتصال به صادرکننده هویت اصلی محصول، PostgreSQL اختصاصی، TLS، پشتیبان و بازیابی آزمایش‌شده، محدودسازی نرخ، آزمون قرارداد API و آزمون end-to-end باید اثبات شوند.
+
+## Marketplace catalog API (initial vertical slice)
+
+- Public read-only catalog: GET /api/marketplace/listings; only owner-approved published listings are visible. Optional q search and bounded limit (1–50).
+- Seller listing creation: POST /api/seller/listings; seller identity comes only from the verified JWT subject, never from request JSON. New listings enter pending_review.
+- Seller listing read: GET /api/seller/listings; database query is scoped to the verified seller subject.
+- Owner moderation: PATCH /api/owner/listings/:id/status; publishing requires owner_approved: true; every moderation change is written to the owner audit table.
+- Seller JWT contract is a proposed integration boundary, not evidence that Android seller sign-in currently issues these tokens. Connect the actual seller identity provider before any live deployment.
+- Buyer accounts, cart, checkout, stock reservation, payment provider, shipment tracking, refunds and order lifecycle are not implemented by this slice. No payment or order is represented as live.
+
+### مسیرهای بازارگاه و مرز عملکرد
+- کاتالوگ عمومی فقط کالاهای تأییدشده و منتشرشده را نشان می‌دهد: GET /api/marketplace/listings.
+- فروشنده با JWT معتبر و نقش seller می‌تواند آگهی بسازد و فقط آگهی‌های خودش را ببیند: POST و GET /api/seller/listings.
+- آگهی جدید ابتدا pending_review است؛ انتشار فقط با تأیید صریح مالک از مسیر PATCH /api/owner/listings/:id/status ممکن است و در audit ثبت می‌شود.
+- قرارداد JWT فروشنده هنوز باید به صادرکننده هویت واقعی اپ متصل شود؛ توکن آزمایشی CI مدرک اتصال Android نیست.
+- سبد خرید، هویت خریدار، سفارش، رزرو موجودی، پرداخت، ارسال و بازپرداخت هنوز پیاده‌سازی نشده‌اند.
