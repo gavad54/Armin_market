@@ -16,9 +16,12 @@ class MarketCartSnapshotCodecTest {
     }
 
     @Test
-    fun treatsMissingOrUnknownVersionSnapshotsAsEmpty() {
+    fun treatsMissingSnapshotsAsEmptyButRejectsUnknownVersions() {
         assertEquals(emptyList<MarketCartLine>(), MarketCartSnapshotCodec.decode(null))
-        assertEquals(emptyList<MarketCartLine>(), MarketCartSnapshotCodec.decode("v9\nDEMO-A24|100|1"))
+        assertEquals(emptyList<MarketCartLine>(), MarketCartSnapshotCodec.decode(""))
+        assertThrows(IllegalArgumentException::class.java) {
+            MarketCartSnapshotCodec.decode("v9\nDEMO-A24|100|1")
+        }
     }
 
     @Test
