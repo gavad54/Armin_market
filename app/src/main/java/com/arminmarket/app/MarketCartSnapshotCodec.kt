@@ -3,12 +3,11 @@ package com.arminmarket.app
 /** Versioned local-only snapshot format. It does not submit orders or payments. */
 object MarketCartSnapshotCodec {
     private const val VERSION = "v1"
-    private const val MAX_LINES = 500
     private const val MAX_SNAPSHOT_CHARS = 64 * 1024
     private val skuPattern = Regex("[A-Z0-9][A-Z0-9._-]{1,39}")
 
     fun encode(lines: List<MarketCartLine>): String {
-        require(lines.size <= MAX_LINES) { "CART_LINE_LIMIT" }
+        require(lines.size <= MarketCartLimits.MAX_LINES) { "CART_LINE_LIMIT" }
         val seen = mutableSetOf<String>()
         lines.forEach { line ->
             require(skuPattern.matches(line.sku)) { "INVALID_SKU" }
@@ -37,7 +36,7 @@ object MarketCartSnapshotCodec {
 
         val rows = snapshot.split('\n')
         if (rows.firstOrNull() != VERSION) throw IllegalArgumentException("UNSUPPORTED_SNAPSHOT_VERSION")
-        require(rows.size - 1 <= MAX_LINES) { "CART_LINE_LIMIT" }
+        require(rows.size - 1 <= MarketCartLimits.MAX_LINES) { "CART_LINE_LIMIT" }
 
         val seen = mutableSetOf<String>()
         return rows.drop(1).map { row ->
