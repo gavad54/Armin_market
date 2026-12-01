@@ -93,10 +93,22 @@ async function request(path, method="GET", body, bearer=true, authToken=token) {
   assert.equal(cancelCheckout.status,200);
   const stockAfterCheckoutCancel=await request("/api/seller/listings","GET",undefined,true,sellerToken);
   assert.equal(stockAfterCheckoutCancel.body.listings[0].stock,2);
+  const scarceListing=await request("/api/seller/listings","POST",{title:"Scarce concurrent item",description:"One unit only",priceMinor:3000,stock:1,currency:"IRR"},true,sellerToken);
+  assert.equal(scarceListing.status,201);
+  const scarceApproval=await request("/api/owner/listings/"+scarceListing.body.listing.id+"/status","PATCH",{status:"published",owner_approved:true});
+  assert.equal(scarceApproval.status,200);
+  const simultaneous=await Promise.all([
+    request("/api/buyer/orders","POST",{lines:[{listingId:scarceListing.body.listing.id,quantity:1}]},true,buyerToken),
+    request("/api/buyer/orders","POST",{lines:[{listingId:scarceListing.body.listing.id,quantity:1}]},true,buyerOtherToken)
+  ]);
+  assert.deepEqual(simultaneous.map(x=>x.status).sort(),[201,409]);
+  const scarceStock=await request("/api/seller/listings","GET",undefined,true,sellerToken);
+  assert.equal(scarceStock.body.listings.find(x=>String(x.id)===String(scarceListing.body.listing.id)).stock,0);
 
 
 
 
-  console.log("PASS: PostgreSQL-backed owner and marketplace integration (owner auth, seller and buyer isolation, public catalog, listing moderation, transactional order creation, stock protection, cart isolation, cart checkout, order lifecycle, stock restoration, audit, AI analysis)");
+
+  console.log("PASS: PostgreSQL-backed owner and marketplace integration (owner auth, seller and buyer isolation, public catalog, listing moderation, transactional order creation, stock protection, cart isolation, cart checkout, concurrent stock reservation, order lifecycle, stock restoration, audit, AI analysis)");
  }catch(error){console.error(error.stack||error);console.error(logs);process.exitCode=1;}finally{child.kill("SIGTERM");}
 })();
