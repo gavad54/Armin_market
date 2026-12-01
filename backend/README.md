@@ -4,7 +4,7 @@ Dedicated product-owned API service. It does not share databases or control plan
 
 Required environment: `DATABASE_URL`, `OWNER_JWT_SECRET`, `OWNER_USER_IDS`, `SELLER_JWT_SECRET`, `BUYER_JWT_SECRET`, optional `PORT`. Owner JWT must be signed by the trusted owner identity issuer with issuer `armin_market-auth` and audience `armin_market-owner`; subject must match the owner allowlist. Seller JWT must be signed by the trusted seller identity issuer with issuer `armin_market-seller-auth`, audience `armin_market-seller-api`, and claim `role=seller`; subject is the seller ID. Buyer JWT must be signed by the trusted buyer identity issuer with issuer `armin_market-buyer-auth`, audience `armin_market-buyer-api`, and claim `role=buyer`; subject is the buyer ID. No login or token-minting endpoint is exposed.
 
-Routes: `GET /health`; public catalog `GET /api/marketplace/listings?q=&limit=`; seller-scoped `GET|POST /api/seller/listings`; buyer-scoped `GET|POST /api/buyer/orders`; owner order transitions `PATCH /api/owner/orders/:id/status`; owner listing moderation `PATCH /api/owner/listings/:id/status`; owner center `GET /api/owner/profile`, `GET|POST /api/owner/modules`, `PATCH /api/owner/modules/:key`, `GET|POST /api/owner/revenue-engines`, `POST /api/ai-command/analyze`, `GET /api/owner/audit`.
+Routes: `GET /health`; public catalog `GET /api/marketplace/listings?q=&limit=`; seller-scoped `GET|POST /api/seller/listings`; buyer-scoped `GET|DELETE /api/buyer/cart`, `POST /api/buyer/cart/items`, `DELETE /api/buyer/cart/items/:listingId`, `GET|POST /api/buyer/orders`; owner order transitions `PATCH /api/owner/orders/:id/status`; owner listing moderation `PATCH /api/owner/listings/:id/status`; owner center `GET /api/owner/profile`, `GET|POST /api/owner/modules`, `PATCH /api/owner/modules/:key`, `GET|POST /api/owner/revenue-engines`, `POST /api/ai-command/analyze`, `GET /api/owner/audit`.
 
 New entries are drafts. Activation requires explicit owner approval. AI performs dependency-integrity analysis only; no production deployment, data deletion, payments, or autonomous business mutations. Deploy only after connecting the existing app authentication, dedicated PostgreSQL, TLS, backups/restore, monitoring, rate limiting and integration tests.
 
@@ -38,7 +38,9 @@ Run: `npm install && npm run check && npm start`.
 - Seller listing read: GET /api/seller/listings; database query is scoped to the verified seller subject.
 - Owner moderation: PATCH /api/owner/listings/:id/status; publishing requires owner_approved: true; every moderation change is written to the owner audit table.
 - Seller JWT contract is a proposed integration boundary, not evidence that Android seller sign-in currently issues these tokens. Connect the actual seller identity provider before any live deployment.
-- Buyer accounts, cart, checkout, stock reservation, payment provider, shipment tracking, refunds and order lifecycle are not implemented by this slice. No payment or order is represented as live.
+- Persistent buyer cart API: `GET|DELETE /api/buyer/cart`, `POST /api/buyer/cart/items`, and `DELETE /api/buyer/cart/items/:listingId`. Cart identity is derived from the buyer JWT. Cart item quantities are checked against currently published listing stock; checkout revalidates stock under row locks.
+- `POST /api/buyer/orders` accepts either explicit lines or `{fromCart:true}`. Successful cart checkout creates the order and line snapshots, reserves stock, and empties the buyer cart in one transaction.
+- Payment provider, shipment tracking, refunds, and Android buyer/seller UI wiring remain unimplemented. No payment is represented as received.
 
 ### مسیرهای بازارگاه و مرز عملکرد
 - کاتالوگ عمومی فقط کالاهای تأییدشده و منتشرشده را نشان می‌دهد: GET /api/marketplace/listings.
@@ -67,3 +69,13 @@ Run: `npm install && npm run check && npm start`.
 - وضعیت سفارش: pending، confirmed، processing، fulfilled؛ لغو در مراحل مجاز، موجودی رزروشده را بازمی‌گرداند و رویداد ممیزی ایجاد می‌کند.
 - وضعیت پرداخت همه سفارش‌های جدید unpaid است؛ هیچ درگاه یا دریافت وجهی متصل نشده است.
 - این API هنوز سبد خرید پایدار یا رابط Android نیست. اتصال ورود واقعی خریدار، UI، پرداخت، حمل، بازپرداخت و UAT باقی مانده‌اند.
+
+
+## Persistent buyer cart and checkout
+
+- Buyer cart routes are authenticated with the buyer JWT contract and scoped by verified `sub`.
+- `POST /api/buyer/cart/items` sets the desired quantity for one published listing; `GET /api/buyer/cart` reads only the current buyer's items; DELETE routes remove one item or clear the cart.
+- Checkout can use explicit order lines or `{ "fromCart": true }`. Cart contents are re-read in the checkout transaction, listing rows are locked, stock is checked again, order lines are snapshotted, stock is decremented, and the cart is cleared only after all writes succeed.
+- Any invalid item, unavailable listing, insufficient stock or failed insert rolls the entire transaction back.
+- CI verifies buyer cart isolation, cart checkout, order cancellation and stock restoration against PostgreSQL 16.
+- This is the backend contract only; the Android buyer cart and checkout screens still need to be wired to these endpoints.
