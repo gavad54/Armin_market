@@ -6,7 +6,7 @@ Required environment: `DATABASE_URL`, `OWNER_JWT_SECRET`, `OWNER_USER_IDS`, `SEL
 
 Routes: `GET /health`; public catalog `GET /api/marketplace/listings?q=&limit=`; seller-scoped `GET|POST /api/seller/listings`; buyer-scoped `GET|DELETE /api/buyer/cart`, `POST /api/buyer/cart/items`, `DELETE /api/buyer/cart/items/:listingId`, `GET|POST /api/buyer/orders`; owner order transitions `PATCH /api/owner/orders/:id/status`; owner listing moderation `PATCH /api/owner/listings/:id/status`; owner center `GET /api/owner/profile`, `GET|POST /api/owner/modules`, `PATCH /api/owner/modules/:key`, `GET|POST /api/owner/revenue-engines`, `POST /api/ai-command/analyze`, `GET /api/owner/audit`.
 
-New entries are drafts. Activation requires explicit owner approval. AI performs dependency-integrity analysis only; no production deployment, data deletion, payments, or autonomous business mutations. Deploy only after connecting the existing app authentication, dedicated PostgreSQL, TLS, backups/restore, monitoring, rate limiting and integration tests.
+The backend cart and order routes are API-level capabilities only; the current Android client is not yet integrated with these endpoints, and no Android buyer/seller end-to-end test is claimed. New entries are drafts. Activation requires explicit owner approval. AI performs dependency-integrity analysis only; no production deployment, data deletion, payments, or autonomous business mutations. Deploy only after connecting the existing app authentication, dedicated PostgreSQL, TLS, backups/restore, monitoring, rate limiting and integration tests.
 
 Run: `npm install && npm run check && npm start`.
 
