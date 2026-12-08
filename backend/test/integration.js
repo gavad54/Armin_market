@@ -25,7 +25,7 @@ async function request(path, method="GET", body, bearer=true, authToken=token) {
 (async()=>{
  try {
   let healthy=false;
-  for(let i=0;i<40;i++){if(child.exitCode!==null)throw new Error("server exited: "+logs);try{const r=await fetch(base+"/health");if(r.ok&&(await r.json()).databaseConfigured){healthy=true;break;}}catch{}await sleep(500);}
+  for(let i=0;i<40;i++){if(child.exitCode!==null)throw new Error("server exited: "+logs);try{const r=await fetch(base+"/health");if(r.ok){const health=await r.json();if(health.databaseConfigured&&health.databaseReady){healthy=true;break;}}}catch{}await sleep(500);}
   assert.equal(healthy,true,"server must start and connect to ephemeral PostgreSQL");
   assert.equal((await request("/api/owner/profile","GET",undefined,false)).status,403);
   const created=await request("/api/owner/modules","POST",{module_key:"integration-module",name:"Integration module",dependencies:["missing-dependency"]});
