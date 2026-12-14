@@ -42,6 +42,12 @@ jobs:
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=moderate
       - run: npm run check
+      - name: Validate isolated worker container
+        env:
+          WORKER_DATABASE_URL: postgres://worker:placeholder@localhost:5432/worker_test
+        run: |
+          docker compose -f compose.worker.yaml config -q
+          docker build -f Dockerfile.worker -t armin-worker-ci .
       - name: Run PostgreSQL-backed HTTP integration tests
         run: node test/integration.js
       - name: Run PostgreSQL worker queue integration tests
