@@ -12,8 +12,8 @@ async function main(){
   queue,workerId:process.env.WORKER_ID||"armin_market-worker-"+randomUUID(),
   handlers:require("./worker-handlers.cjs").createHandlers(pool),
   logger:{
-   info:(event,fields)=>process.stdout.write(JSON.stringify({level:"info",product:"ARMIN_MARKET",event,...fields})+"\\n"),
-   error:(event,fields)=>process.stderr.write(JSON.stringify({level:"error",product:"ARMIN_MARKET",event,...fields})+"\\n")
+   info:(event,fields)=>process.stdout.write(JSON.stringify({level:"info",product:"ARMIN_MARKET",event,...fields})+"\n"),
+   error:(event,fields)=>process.stderr.write(JSON.stringify({level:"error",product:"ARMIN_MARKET",event,...fields})+"\n")
   }
  });
  const controller=new AbortController();
@@ -21,5 +21,5 @@ async function main(){
  process.once("SIGTERM",stop);process.once("SIGINT",stop);
  try{await worker.run({signal:controller.signal});}finally{await pool.end();}
 }
-if(require.main===module) main().catch(error=>{process.stderr.write(JSON.stringify({level:"fatal",product:"ARMIN_MARKET",error:error.message})+"\\n");process.exitCode=1;});
+if(require.main===module) main().catch(error=>{process.stderr.write(JSON.stringify({level:"fatal",product:"ARMIN_MARKET",error:error.message})+"\n");process.exitCode=1;});
 module.exports={main};
