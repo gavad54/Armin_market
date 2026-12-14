@@ -10,13 +10,22 @@
 - Node.js نسخه 22 یا بالاتر.
 - PostgreSQL اختصاصی ARMIN MARKET.
 - حساب دیتابیس مجزا با حداقل مجوزهای لازم؛ از superuser استفاده نکنید.
-- `DATABASE_URL` محرمانه است و نباید در Git، log یا پیام‌ها قرار گیرد.
+- `WORKER_DATABASE_URL` محرمانه است و نباید در Git، log یا پیام‌ها قرار گیرد.
 
 ## آماده‌سازی دیتابیس توسعه
 پس از بازبینی SQL و تأیید مالک برای دیتابیس توسعه ARMIN MARKET، از پوشه `backend` اجرا کنید:
 
 ```bash
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/001_worker_queue.sql
+psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/001_worker_queue.sql
+```
+
+پس از ایجاد نقش runtime با secret manager، فقط این مجوزها را بدهید:
+
+```sql
+GRANT USAGE ON SCHEMA public TO armin_market_worker_runtime;
+GRANT SELECT, INSERT, UPDATE ON armin_market_worker_jobs TO armin_market_worker_runtime;
+GRANT SELECT, INSERT, UPDATE ON armin_market_worker_instances TO armin_market_worker_runtime;
+GRANT SELECT ON armin_market_listings, armin_market_orders TO armin_market_worker_runtime;
 ```
 
 Migration خودکار نیست و در startup اجرا نمی‌شود. آن را روی Production اجرا نکنید.
@@ -29,7 +38,8 @@ ARMIN_MARKET_WORKER_ENABLED=true npm run worker
 ```
 
 متغیرهای لازم:
-- `DATABASE_URL`: فقط دیتابیس مستقل ARMIN MARKET.
+- `WORKER_DATABASE_URL`: اتصال runtime با نقش اختصاصی Worker و حداقل مجوز؛ حساب API یا superuser نباشد.
+- `MIGRATION_DATABASE_URL`: اتصال موقت مسئول دیتابیس برای اجرای migration توسعه پس از تأیید مالک.
 - `ARMIN_MARKET_WORKER_ENABLED=true`: فعال‌سازی صریح.
 - `WORKER_ID`: شناسه اختیاری و یکتای نمونه.
 
