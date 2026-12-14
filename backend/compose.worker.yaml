@@ -1,0 +1,25 @@
+services:
+  armin-market-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 45s
+    environment:
+      ARMIN_MARKET_WORKER_ENABLED: "true"
+      WORKER_ID: ${WORKER_ID:-armin-market-worker-1}
+      WORKER_DATABASE_URL: ${WORKER_DATABASE_URL:?Set WORKER_DATABASE_URL for the ARMIN MARKET worker role}
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "node", "workers/healthcheck.cjs"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 45s

@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node check-owner-ui.js && node --test test/*.test.js"
+    "check": "node --check server.js && node --check workers/queue-worker.cjs && node --check workers/worker-entry.cjs && node --check workers/worker-handlers.cjs && node --check workers/healthcheck.cjs && node -e \"require('./workers/worker-entry.cjs')\" && node check-owner-ui.js && node --test test/*.test.js",
+    "worker": "node workers/worker-entry.cjs"
   },
   "dependencies": {
     "jsonwebtoken": "^9.0.2",

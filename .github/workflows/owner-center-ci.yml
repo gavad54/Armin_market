@@ -32,6 +32,7 @@ jobs:
       DATABASE_URL: postgres://product_test:product_test@localhost:5432/product_test
       TEST_ISSUER: armin_market-auth
       TEST_AUDIENCE: armin_market-owner
+      WORKER_TEST_DATABASE_URL: postgres://product_test:product_test@localhost:5432/product_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -41,5 +42,13 @@ jobs:
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=moderate
       - run: npm run check
+      - name: Validate isolated worker container
+        env:
+          WORKER_DATABASE_URL: postgres://worker:placeholder@localhost:5432/worker_test
+        run: |
+          docker compose -f compose.worker.yaml config -q
+          docker build -f Dockerfile.worker -t armin-worker-ci .
       - name: Run PostgreSQL-backed HTTP integration tests
         run: node test/integration.js
+      - name: Run PostgreSQL worker queue integration tests
+        run: node test/worker-postgres.integration.js
