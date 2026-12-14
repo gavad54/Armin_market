@@ -36,4 +36,4 @@ test("ARMIN_MARKET: route failed jobs to retry handler",async()=>{
  await worker.processOne();
  assert.deepEqual(events,["temporary"]);
 });
-test("ARMIN MARKET handlers remain product-specific and read-only",()=>{const fs=require("node:fs");const source=fs.readFileSync(require.resolve("../workers/worker-handlers.cjs"),"utf8");assert.match(source,/armin_market_listings/);assert.match(source,/armin_market_orders/);assert.doesNotMatch(source,/UPDATE\\s+armin_market_|DELETE\\s+FROM\\s+armin_market_/i);});
+test("ARMIN MARKET handlers remain product-specific and read-only",()=>{const fs=require("node:fs");const source=fs.readFileSync(require.resolve("../workers/worker-handlers.cjs"),"utf8");assert.match(source,/armin_market_listings/);assert.match(source,/armin_market_orders/);assert.doesNotMatch(source,/UPDATE\s+armin_market_|DELETE\s+FROM\s+armin_market_/i);});
