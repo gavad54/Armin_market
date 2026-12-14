@@ -30,6 +30,22 @@ GRANT SELECT ON armin_market_listings, armin_market_orders TO armin_market_worke
 
 Migration خودکار نیست و در startup اجرا نمی‌شود. آن را روی Production اجرا نکنید.
 
+از پوشه `backend` یک فایل محلی بسازید و مقدار نمونه را با اتصال واقعی محیط توسعه جایگزین کنید:
+
+```bash
+cp .env.worker.example .env.worker
+```
+
+پس از اجرای migration و ایجاد نقش runtime محدود:
+
+```bash
+docker compose --env-file .env.worker -f compose.worker.yaml config -q
+docker compose --env-file .env.worker -f compose.worker.yaml up -d --build
+docker compose --env-file .env.worker -f compose.worker.yaml ps
+```
+
+کانتینر با کاربر غیرریشه، بدون پورت عمومی، با filesystem فقط‌خواندنی و heartbeat healthcheck اجرا می‌شود. restart policy خروج فرایند را پوشش می‌دهد؛ healthcheck فقط وضعیت را گزارش می‌کند و به‌تنهایی unhealthy را restart نمی‌کند. برای restart خودکار در صورت unhealthy باید supervisor/monitoring میزبان تنظیم شود.
+
 ## اجرای مستقل
 از پوشه `backend`:
 
