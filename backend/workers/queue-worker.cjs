@@ -129,7 +129,10 @@ function createWorker({queue,handlers,workerId,logger={info(){},error(){}},pollI
       await queue.fail(job,workerId,new Error("JOB_HANDLER_NOT_REGISTERED"),{permanent:true});
       return true;
     }
-    const timer=setInterval(()=>queue.renew(job.id,workerId,leaseMs).catch(e=>logger.error("lease_renewal_failed",{jobId:job.id,error:e.message})),Math.max(1000,Math.floor(leaseMs/3)));
+    const timer=setInterval(()=>{
+      queue.renew(job.id,workerId,leaseMs).catch(e=>logger.error("lease_renewal_failed",{jobId:job.id,error:e.message}));
+      if(typeof queue.heartbeat==="function") queue.heartbeat(workerId).catch(e=>logger.error("worker_heartbeat_failed",{workerId,error:e.message}));
+    },Math.max(1000,Math.floor(leaseMs/3)));
     if(typeof timer.unref==="function") timer.unref();
     try {
       const result=await handler(job.payload,{jobId:job.id,workerId,product:"ARMIN_MARKET",attempt:job.attempts});
