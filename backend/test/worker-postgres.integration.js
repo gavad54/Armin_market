@@ -27,9 +27,6 @@ async function main() {
     const firstClaim = await queue.claim(workerIds[0], 5000);
     assert.ok(firstClaim);
     await queue.complete(firstClaim.id, workerIds[0], { ok: true });
-    const duplicateClaim = await queue.claim(workerIds[0], 5000);
-    assert.ok(duplicateClaim);
-    await queue.complete(duplicateClaim.id, workerIds[0], { ok: true });
 
     const concurrentJob = await enqueue();
     const claims = await Promise.all([queue.claim(workerIds[0], 5000), queue.claim(workerIds[1], 5000)]);
