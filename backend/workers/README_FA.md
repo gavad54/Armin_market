@@ -10,7 +10,8 @@
 - Node.js نسخه 22 یا بالاتر.
 - PostgreSQL اختصاصی ARMIN MARKET.
 - حساب دیتابیس مجزا با حداقل مجوزهای لازم؛ از superuser استفاده نکنید.
-- `WORKER_DATABASE_URL` محرمانه است و نباید در Git، log یا پیام‌ها قرار گیرد.
+- `WORKER_DATABASE_URL`: اتصال runtime با نقش اختصاصی Worker و حداقل مجوز؛ حساب API یا superuser نباشد.
+- `MIGRATION_DATABASE_URL`: اتصال موقت مسئول دیتابیس برای اجرای migration توسعه پس از تأیید مالک.
 
 ## آماده‌سازی دیتابیس توسعه
 پس از بازبینی SQL و تأیید مالک برای دیتابیس توسعه ARMIN MARKET، از پوشه `backend` اجرا کنید:
