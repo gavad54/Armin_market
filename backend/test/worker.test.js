@@ -37,3 +37,24 @@ test("ARMIN_MARKET: route failed jobs to retry handler",async()=>{
  assert.deepEqual(events,["temporary"]);
 });
 test("ARMIN MARKET handlers remain product-specific and read-only",()=>{const fs=require("node:fs");const source=fs.readFileSync(require.resolve("../workers/worker-handlers.cjs"),"utf8");assert.match(source,/armin_market_listings/);assert.match(source,/armin_market_orders/);assert.doesNotMatch(source,/UPDATE\s+armin_market_|DELETE\s+FROM\s+armin_market_/i);});
+
+test("worker refreshes its instance heartbeat while a long-running job is active", async () => {
+ const events=[];
+ const job={id:"job-heartbeat",job_type:"diagnostic.ping",payload:{},attempts:1,max_attempts:5};
+ const queue={
+  claim:async()=>job,
+  heartbeat:async()=>events.push("heartbeat"),
+  stop:async()=>events.push("stopped"),
+  renew:async()=>events.push("lease"),
+  complete:async()=>events.push("complete"),
+  fail:async()=>{throw Error("unexpected failure");}
+ };
+ const worker=createWorker({queue,workerId:"worker-heartbeat-test",leaseMs:3000,
+  handlers:{"diagnostic.ping":async()=>new Promise(resolve=>setTimeout(()=>resolve({ok:true}),1500))}});
+ const controller=new AbortController();
+ const abortTimer=setTimeout(()=>controller.abort(),1200);
+ await worker.run({signal:controller.signal});
+ clearTimeout(abortTimer);
+ assert.ok(events.filter(event=>event==="heartbeat").length>=3,"heartbeat must refresh during active processing");
+ assert.ok(events.includes("lease"),"active job lease must renew while processing");
+});
