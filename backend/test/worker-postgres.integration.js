@@ -20,12 +20,10 @@ async function enqueue(options = {}) {
 async function main() {
   await pool.query(fs.readFileSync(path.join(__dirname, "../migrations/001_worker_queue.sql"), "utf8"));
   try {
-    const first = await enqueue({ dedupeKey: "armin-it-dedupe-" + randomUUID() });
-    const duplicate = await enqueue({ dedupeKey: "armin-it-dedupe-" + randomUUID() });
-    const deduped = await queue.enqueue({ type: "diagnostic.ping", payload: {}, dedupeKey: "armin-it-known-" + first.id });
-    jobIds.push(deduped.id);
-    const same = await queue.enqueue({ type: "diagnostic.ping", payload: {}, dedupeKey: "armin-it-known-" + first.id });
-    assert.equal(same.id, deduped.id);
+    const dedupeKey = "armin-it-dedupe-" + randomUUID();
+    const first = await enqueue({ dedupeKey });
+    const same = await enqueue({ dedupeKey });
+    assert.equal(same.id, first.id, "duplicate dedupe key must return the original job");
     const firstClaim = await queue.claim(workerIds[0], 5000);
     assert.ok(firstClaim);
     await queue.complete(firstClaim.id, workerIds[0], { ok: true });
