@@ -4,8 +4,8 @@ const {Pool}=require("pg");
 const {createQueue,createWorker} = require("./queue-worker.cjs");
 async function main(){
  if(process.env.ARMIN_MARKET_WORKER_ENABLED!=="true") throw new Error("ARMIN_MARKET_WORKER_DISABLED");
- if(!process.env.DATABASE_URL) throw new Error("ARMIN_MARKET_WORKER_DATABASE_URL_REQUIRED");
- const pool=new Pool({connectionString:process.env.DATABASE_URL,max:3,connectionTimeoutMillis:5000,application_name:"armin_market-independent-worker"});
+ if(!process.env.WORKER_DATABASE_URL) throw new Error("ARMIN_MARKET_WORKER_DATABASE_URL_REQUIRED");
+ const pool=new Pool({connectionString:process.env.WORKER_DATABASE_URL,max:3,connectionTimeoutMillis:5000,application_name:"armin_market-independent-worker"});
  const allowedJobTypes=["diagnostic.ping","marketplace.catalog.integrity_check","marketplace.order.queue_health"];
  const queue=createQueue(pool,{allowedJobTypes});
  const worker=createWorker({
